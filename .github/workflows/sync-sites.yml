@@ -1,0 +1,114 @@
+name: Sync Sites
+
+on:
+  schedule:
+    # 03:17 Asia/Shanghai, once daily (GitHub schedules may be delayed).
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Specific site ID(s), comma-separated (leave empty for all sites)"
+        type: string
+        default: ""
+      force:
+        description: "Force rebuild and redeploy even when upstream and config are unchanged"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Build and run local verification only (skip remote deployment)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "workspace.yaml"
+      - "sites/**"
+      - ".github/workflows/sync-sites.yml"
+      - "!sites/*/state.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: us-site-update-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout site configuration repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Checkout CloudServiceSiteUpdater engine
+        uses: actions/checkout@v7
+        with:
+          repository: UntilSoftwareDevs/CloudServiceSiteUpdater
+          ref: v1.0.0
+          path: .updater
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: .updater/package-lock.json
+
+      - name: Install and build updater engine
+        working-directory: .updater
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
+      - name: Validate all site configurations
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+        run: node .updater/dist/cli.js validate --workspace .
+
+      - name: Run site sync
+        id: sync
+        continue-on-error: true
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SITE: ${{ inputs.site }}
+          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set +e
+          ARGS=(sync --workspace .)
+          if [ -n "$INPUT_SITE" ]; then
+            ARGS+=(--site "$INPUT_SITE")
+          fi
+          if [ "$INPUT_FORCE" = "true" ]; then
+            ARGS+=(--force)
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          node .updater/dist/cli.js "${ARGS[@]}"
+          EXIT_CODE=$?
+          echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Commit updated deployment state for succeeded sites
+        if: inputs.dry_run != true
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- sites/*/state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(state): record verified site deployments"
+            git push
+          else
+            echo "No site state changes to commit."
+          fi
+
+      - name: Propagate sync exit code
+        run: |
+          CODE="${{ steps.sync.outputs.exit_code }}"
+          echo "CloudServiceSiteUpdater finished with exit code: $CODE"
+          exit "${CODE:-1}"

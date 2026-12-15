@@ -1,0 +1,276 @@
+apiVersion: v1
+id: nerchat-frontend
+name: NerChat Element Web Frontend
+enabled: true
+
+source:
+  type: git-release
+  provider: github
+  repository: element-hq/element-web
+  tagPattern: '^v\d+\.\d+\.\d+$'
+  includePrerelease: false
+  mode: asset
+  assetPattern: 'element-{tag}.tar.gz'
+  requireSha256: true
+  extract:
+    rootStrategy: single-top-dir
+    entrypoint: index.html
+
+transforms:
+  - type: overlay
+    from: overlay
+
+  # Allow mainland China Google reCAPTCHA script domain without weakening CSP.
+  # Fails closed if upstream Element Web alters its meta CSP structure.
+  - type: csp-patch
+    file: index.html
+    directive: script-src
+    requireExistingSources:
+      - https://www.gstatic.com/recaptcha/
+    addSources:
+      - https://www.gstatic.cn/recaptcha/
+    insertAfterSource: https://www.gstatic.com/recaptcha/
+    companionDirective: script-src-elem
+
+  # Supply empty JSON object for embedded Element Call widget if absent (element-call#4317).
+  - type: ensure-file
+    path: widgets/element-call/config.json
+    content: "{}\n"
+    onlyIfExists: widgets/element-call/index.html
+
+  - type: copy
+    from: edgeone.json
+    to: edgeone.json
+
+  - type: copy
+    from: edge-functions
+    to: edge-functions
+
+  - type: json-snapshot
+    url: https://matrix.neboer.site:8448/_matrix/client/versions
+    outputPath: _matrix/client/versions
+    requiredArrayFields:
+      - versions
+    jsBundle:
+      templatePath: templates/versions-function.js
+      outputPath: edge-functions/_matrix/client/versions.js
+      variableName: versions
+
+  - type: release-metadata
+    outputPath: nerchat-release.json
+    format: legacy
+
+verify:
+  local:
+    requiredFiles:
+      - index.html
+      - version
+      - config.json
+      - widgets/element-call/config.json
+      - .well-known/matrix/client
+      - .well-known/matrix/server
+      - _matrix/client/versions
+      - nerchat-release.json
+    forbiddenFiles:
+      - staticwebapp.config.json
+    versionFile:
+      path: version
+      stripLeadingV: true
+    jsonFiles:
+      - path: config.json
+        equalsFile: overlay/config.json
+        exactValues:
+          brand: "NerChat!"
+      - path: widgets/element-call/config.json
+        mustBeObject: true
+      - path: .well-known/matrix/client
+        equalsFile: overlay/.well-known/matrix/client
+      - path: .well-known/matrix/server
+        equalsFile: overlay/.well-known/matrix/server
+      - path: _matrix/client/versions
+        requiredNonEmptyArrays:
+          - versions
+      - path: nerchat-release.json
+        equalsReleaseMetadata: true
+    htmlFiles:
+      - path: index.html
+        cspMustAllow:
+          - directive: script-src
+            sources:
+              - https://www.gstatic.cn/recaptcha/
+            companionDirective: script-src-elem
+    commands:
+      - name: edge-function routing unit tests
+        run: node --test tests/routing.test.mjs
+
+  http:
+    warmupDelayMs: 4000
+    retry:
+      maxAttempts: 6
+      baseDelayMs: 4000
+      maxDelayMs: 20000
+    verifyPreview: true
+    verifyProductionPreset: true
+    verifyCustomDomain: true
+    customDomainUrl: https://chat.neboer.site
+    checks:
+      - name: root html and security headers
+        path: /
+        expectStatus: 200
+        expectHtml: true
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+          X-Frame-Options:
+            equals: SAMEORIGIN
+          Content-Security-Policy:
+            contains: "frame-ancestors 'self'"
+        expectCspAllows:
+          - directive: script-src
+            sources:
+              - https://www.gstatic.cn/recaptcha/
+            companionDirective: script-src-elem
+
+      - name: index.html and CSP
+        path: /index.html
+        expectStatus: 200
+        expectHtml: true
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+          X-Frame-Options:
+            equals: SAMEORIGIN
+          Content-Security-Policy:
+            contains: "frame-ancestors 'self'"
+        expectCspAllows:
+          - directive: script-src
+            sources:
+              - https://www.gstatic.cn/recaptcha/
+            companionDirective: script-src-elem
+
+      - name: config.json
+        path: /config.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsFile: overlay/config.json
+
+      - name: embedded element-call config
+        path: /widgets/element-call/config.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          mustBeObject: true
+
+      - name: version file
+        path: /version
+        expectStatus: 200
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+
+      - name: i18n bundle cache policy
+        pathFromDistGlob: "i18n/**/*.json"
+        expectStatus: 200
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+
+      - name: well-known matrix client
+        path: /.well-known/matrix/client
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Access-Control-Allow-Origin:
+            equals: "*"
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsFile: overlay/.well-known/matrix/client
+
+      - name: well-known matrix server
+        path: /.well-known/matrix/server
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Access-Control-Allow-Origin:
+            equals: "*"
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsFile: overlay/.well-known/matrix/server
+
+      - name: matrix client versions snapshot
+        path: /_matrix/client/versions
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Access-Control-Allow-Origin:
+            equals: "*"
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          requiredNonEmptyArrays:
+            - versions
+
+      - name: matrix client versions CORS preflight
+        path: /_matrix/client/versions
+        method: OPTIONS
+        expectStatus: 204
+        expectHeaders:
+          Access-Control-Allow-Origin:
+            equals: "*"
+
+      - name: release metadata
+        path: /nerchat-release.json
+        expectStatus: 200
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsReleaseMetadata: true
+
+      - name: matrix client GET 307 redirect
+        path: /_matrix/client/v3/login?probe=nerchat%20test&x=1
+        method: GET
+        followRedirects: false
+        expectStatus: 307
+        expectLocation: https://matrix.neboer.site:8448/_matrix/client/v3/login?probe=nerchat%20test&x=1
+
+      - name: matrix client POST 307 redirect
+        path: /_matrix/client/v3/login?probe=nerchat%20test&x=1
+        method: POST
+        followRedirects: false
+        expectStatus: 307
+        expectLocation: https://matrix.neboer.site:8448/_matrix/client/v3/login?probe=nerchat%20test&x=1
+
+      - name: synapse client GET 307 redirect
+        path: /_synapse/client/oidc/callback?probe=1
+        method: GET
+        followRedirects: false
+        expectStatus: 307
+        expectLocation: https://matrix.neboer.site:8448/_synapse/client/oidc/callback?probe=1
+
+      - name: synapse client POST 307 redirect
+        path: /_synapse/client/oidc/callback?probe=1
+        method: POST
+        followRedirects: false
+        expectStatus: 307
+        expectLocation: https://matrix.neboer.site:8448/_synapse/client/oidc/callback?probe=1
+
+target:
+  provider: tencent-edgeone
+  projectId: makers-kjd68tcyocsk
+  projectName: nerchat
+  region: china
+  area: mainland
+  apiToken: "${EDGEONE_API_TOKEN}"
+  configFile: edgeone.json
+  deployPreviewFirst: true
+  skipAiGatewaySync: true

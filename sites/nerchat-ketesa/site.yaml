@@ -1,0 +1,102 @@
+apiVersion: v1
+id: nerchat-ketesa
+name: NerChat Ketesa Admin Frontend
+enabled: true
+
+source:
+  type: git-release
+  provider: github
+  repository: etkecc/ketesa
+  tagPattern: '^v?\d+\.\d+\.\d+$'
+  includePrerelease: false
+  mode: asset
+  assetPattern: 'ketesa.tar.gz'
+  requireSha256: true
+  extract:
+    rootStrategy: find-entrypoint
+    entrypoint: index.html
+    allowAmbiguousEntrypoint: false
+
+transforms:
+  - type: overlay
+    from: overlay
+
+  - type: copy
+    from: edgeone.json
+    to: edgeone.json
+
+  - type: release-metadata
+    outputPath: ketesa-release.json
+    format: legacy
+
+verify:
+  local:
+    requiredFiles:
+      - index.html
+      - config.json
+      - ketesa-release.json
+    htmlFiles:
+      - path: index.html
+        contains:
+          - ketesa
+        checkLocalAssets: true
+    jsonFiles:
+      - path: config.json
+        equalsFile: overlay/config.json
+      - path: ketesa-release.json
+        equalsReleaseMetadata: true
+
+  http:
+    warmupDelayMs: 4000
+    retry:
+      maxAttempts: 6
+      baseDelayMs: 4000
+      maxDelayMs: 20000
+    verifyPreview: true
+    verifyProductionPreset: true
+    verifyCustomDomain: true
+    customDomainUrl: https://synapse-admin.neboer.site
+    checks:
+      - name: root entrypoint and referenced JS/CSS assets
+        path: /
+        expectStatus: 200
+        expectHtml: true
+        expectBodyContains:
+          - ketesa
+        expectHeaders:
+          X-Content-Type-Options:
+            equals: nosniff
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        checkReferencedLocalAssets: true
+
+      - name: config.json
+        path: /config.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsFile: overlay/config.json
+
+      - name: release metadata
+        path: /ketesa-release.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsReleaseMetadata: true
+
+target:
+  provider: tencent-edgeone
+  projectId: makers-qfsuf2p77nun
+  projectName: nerchat-ketesa
+  region: china
+  area: mainland
+  apiToken: "${EDGEONE_API_TOKEN}"
+  configFile: edgeone.json
+  deployPreviewFirst: true
+  skipAiGatewaySync: true

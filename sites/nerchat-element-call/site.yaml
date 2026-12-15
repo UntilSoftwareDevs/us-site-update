@@ -1,0 +1,101 @@
+apiVersion: v1
+id: nerchat-element-call
+name: NerChat Element Call Frontend
+enabled: true
+
+source:
+  type: git-release
+  provider: github
+  repository: element-hq/element-call
+  tagPattern: '^v\d+\.\d+\.\d+$'
+  includePrerelease: false
+  mode: asset
+  assetPattern: 'element-call-{version}.tar.gz'
+  requireSha256: true
+  extract:
+    rootStrategy: find-entrypoint
+    entrypoint: index.html
+    allowAmbiguousEntrypoint: false
+
+transforms:
+  - type: overlay
+    from: overlay
+
+  - type: copy
+    from: edgeone.json
+    to: edgeone.json
+
+  - type: release-metadata
+    outputPath: nerchat-release.json
+    format: legacy
+
+verify:
+  local:
+    requiredFiles:
+      - index.html
+      - config.json
+      - nerchat-release.json
+    htmlFiles:
+      - path: index.html
+    jsonFiles:
+      - path: config.json
+        equalsFile: overlay/config.json
+      - path: nerchat-release.json
+        equalsReleaseMetadata: true
+
+  http:
+    warmupDelayMs: 4000
+    retry:
+      maxAttempts: 6
+      baseDelayMs: 4000
+      maxDelayMs: 20000
+    verifyPreview: true
+    verifyProductionPreset: true
+    verifyCustomDomain: true
+    customDomainUrl: https://meet.neboer.site
+    checks:
+      - name: root entrypoint and framing policy
+        path: /
+        expectStatus: 200
+        expectHtml: true
+        expectHeaders:
+          X-Content-Type-Options:
+            equals: nosniff
+          Content-Security-Policy:
+            contains: "frame-ancestors 'self' https://chat.neboer.site"
+
+      - name: config.json
+        path: /config.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsFile: overlay/config.json
+
+      - name: release metadata
+        path: /nerchat-release.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsReleaseMetadata: true
+
+      - name: SPA fallback routing
+        path: /room/nerchat-route-check
+        expectStatus: 200
+        expectHtml: true
+
+target:
+  provider: tencent-edgeone
+  projectId: makers-jupdznz3xnv9
+  projectName: nerchat-element-call
+  region: china
+  area: mainland
+  apiToken: "${EDGEONE_API_TOKEN}"
+  configFile: edgeone.json
+  deployPreviewFirst: true
+  skipAiGatewaySync: true

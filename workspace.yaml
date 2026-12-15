@@ -1,0 +1,7 @@
+apiVersion: v1
+sitesDir: sites
+workDir: .work
+retry:
+  maxAttempts: 4
+  baseDelayMs: 2500
+  maxDelayMs: 20000
