@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "siteId": "nerchat-frontend",
+  "source": {
+    "type": "git-release",
+    "ref": "v1.12.36",
+    "assetUrl": "https://github.com/element-hq/element-web/releases/download/v1.12.36/element-v1.12.36.tar.gz",
+    "sha256": "505a513b5d7957ddec9d6a443b683ec0bf2cf550b9297f4efffb32bde770be48"
+  },
+  "configHash": "5502936f82a91994263025464f130ee8e203ce82a88a396c71f85f25cacf3252",
+  "target": {
+    "provider": "tencent-edgeone",
+    "projectId": "makers-kjd68tcyocsk",
+    "deploymentId": "dp40oowujgek"
+  },
+  "deployedAt": "2026-12-15T02:47:35.280Z"
+}
