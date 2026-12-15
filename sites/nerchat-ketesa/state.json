@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "siteId": "nerchat-ketesa",
+  "source": {
+    "type": "git-release",
+    "ref": "v1.5.2",
+    "assetUrl": "https://github.com/etkecc/ketesa/releases/download/v1.5.2/ketesa.tar.gz",
+    "sha256": "70d78b6a1f7566f54a0262b6bea2e789bb895abc93dae46f8f2da49e6cfd371c"
+  },
+  "configHash": "5976ada8219157257ee41bbe1d5dccedfc7700a676cc4f17489a366c95261ed8",
+  "target": {
+    "provider": "tencent-edgeone",
+    "projectId": "makers-qfsuf2p77nun",
+    "deploymentId": "dp70wjhcjh22"
+  },
+  "deployedAt": "2026-12-15T02:43:27.580Z"
+}
