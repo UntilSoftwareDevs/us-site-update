@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: UntilSoftwareDevs/CloudServiceSiteUpdater
-          ref: v1.0.0
+          ref: v1.0.1
           path: .updater
 
       - name: Setup Node.js
