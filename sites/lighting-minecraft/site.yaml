@@ -52,9 +52,9 @@ verify:
       maxAttempts: 6
       baseDelayMs: 4000
       maxDelayMs: 20000
-    verifyPreview: false
+    verifyPreview: true
     verifyProductionPreset: true
-    verifyCustomDomain: false
+    verifyCustomDomain: true
     customDomainUrl: https://minecraft.neboer.site
     checks:
       - name: root Vue SPA entrypoint and referenced assets
@@ -115,5 +115,5 @@ target:
   area: mainland
   apiToken: "${EDGEONE_API_TOKEN}"
   configFile: edgeone.json
-  deployPreviewFirst: false
+  deployPreviewFirst: true
   skipAiGatewaySync: true
