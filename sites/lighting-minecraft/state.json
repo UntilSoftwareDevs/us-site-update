@@ -3,15 +3,15 @@
   "siteId": "lighting-minecraft",
   "source": {
     "type": "git-release",
-    "ref": "v3.0.1",
-    "assetUrl": "https://github.com/Neboer/LightingMinecraft/releases/download/v3.0.1/lightingminecraft-v3.0.1.tar.gz",
-    "sha256": "518b6123bf6890d4607e6cba1609d7db7214de767147be6f211202ea6fb7bd26"
+    "ref": "v3.0.2",
+    "assetUrl": "https://github.com/Neboer/LightingMinecraft/releases/download/v3.0.2/lightingminecraft-v3.0.2.tar.gz",
+    "sha256": "f6752fa426363ba3927484e2d02143ff101456cef09137b0d4e6fbadb0bd24f9"
   },
   "configHash": "1286abc08aa671b19b40702e39ff52bb647a5c6f3273f3f4c3ae7bbe4e971efe",
   "target": {
     "provider": "tencent-edgeone",
     "projectId": "makers-s75xo6y08fd6",
-    "deploymentId": "dpvtmk04qt1w"
+    "deploymentId": "dpkfwr3bmp7x"
   },
-  "deployedAt": "2026-12-25T07:35:53.830Z"
+  "deployedAt": "2026-12-25T12:27:04.424Z"
 }
