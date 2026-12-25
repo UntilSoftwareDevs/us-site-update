@@ -1,0 +1,119 @@
+apiVersion: v1
+id: lighting-minecraft
+name: LightingMinecraft Website & Docs
+enabled: true
+
+source:
+  type: git-release
+  provider: github
+  repository: Neboer/LightingMinecraft
+  tagPattern: '^v\d+\.\d+\.\d+$'
+  includePrerelease: false
+  mode: asset
+  assetPattern: 'lightingminecraft-{tag}.tar.gz'
+  requireSha256: true
+  extract:
+    rootStrategy: archive-root
+
+transforms:
+  - type: copy
+    from: edgeone.json
+    to: edgeone.json
+
+  - type: release-metadata
+    outputPath: lightingminecraft-release.json
+    format: legacy
+
+verify:
+  local:
+    requiredFiles:
+      - index.html
+      - docs/index.html
+      - docs/01-about/index.html
+      - docs/02-player-guide/index.html
+      - docs/03-admin-guide/index.html
+      - lightingminecraft-release.json
+    htmlFiles:
+      - path: index.html
+        contains:
+          - 灵动MC
+        checkLocalAssets: true
+      - path: docs/index.html
+        contains:
+          - 灵动MC 文档中心
+          - https://minecraft.neboer.site
+    jsonFiles:
+      - path: lightingminecraft-release.json
+        equalsReleaseMetadata: true
+
+  http:
+    warmupDelayMs: 4000
+    retry:
+      maxAttempts: 6
+      baseDelayMs: 4000
+      maxDelayMs: 20000
+    verifyPreview: false
+    verifyProductionPreset: true
+    verifyCustomDomain: false
+    customDomainUrl: https://minecraft.neboer.site
+    checks:
+      - name: root Vue SPA entrypoint and referenced assets
+        path: /
+        expectStatus: 200
+        expectHtml: true
+        expectBodyContains:
+          - 灵动MC
+        expectHeaders:
+          X-Content-Type-Options:
+            equals: nosniff
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        checkReferencedLocalAssets: true
+
+      - name: VitePress docs homepage
+        path: /docs/
+        expectStatus: 200
+        expectHtml: true
+        expectBodyContains:
+          - 灵动MC 文档中心
+        expectHeaders:
+          X-Content-Type-Options:
+            equals: nosniff
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+
+      - name: VitePress docs about page
+        path: /docs/01-about/
+        expectStatus: 200
+        expectHtml: true
+
+      - name: VitePress docs player guide
+        path: /docs/02-player-guide/
+        expectStatus: 200
+        expectHtml: true
+
+      - name: VitePress docs admin guide
+        path: /docs/03-admin-guide/
+        expectStatus: 200
+        expectHtml: true
+
+      - name: release metadata
+        path: /lightingminecraft-release.json
+        expectStatus: 200
+        expectContentType: application/json
+        expectHeaders:
+          Cache-Control:
+            anyOfContains: ["no-cache", "no-store"]
+        expectJson:
+          equalsReleaseMetadata: true
+
+target:
+  provider: tencent-edgeone
+  projectId: makers-s75xo6y08fd6
+  projectName: lighting-minecraft
+  region: china
+  area: mainland
+  apiToken: "${EDGEONE_API_TOKEN}"
+  configFile: edgeone.json
+  deployPreviewFirst: false
+  skipAiGatewaySync: true
